@@ -95,11 +95,9 @@ class Schema:
             # This is for improving is_column_in_table
             self.columns_map = {}
             for _, row in self.columns_df.iterrows():
-                if row["table_name_lower"] not in self.columns_map:
-                    self.columns_map[row["table_name_lower"]] = {}
-                self.columns_map[row["table_name_lower"]][row["column_name_lower"]] = (
-                    True
-                )
+                if row["table_name"] not in self.columns_map:
+                    self.columns_map[row["table_name"]] = {}
+                self.columns_map[row["table_name"]][row["column_name"]] = True
 
             if is_creation_mode:  # ingestion mode
                 self.reset_tables_props()
@@ -171,20 +169,19 @@ class Schema:
         return []
 
     def get_table_columns_by_table_name(self, table_name):
-        table_name_lower = table_name.lower()
         columns_df = self.columns_df.loc[
-            self.columns_df["table_name_lower"] == table_name_lower
+            self.columns_df["table_name"] == table_name
         ].replace(np.nan, None)
         return columns_df.column_name.unique()
 
     def add_column_to_table(self, table_node, column_node, ordinal_position=None):
-        column_name_lower = column_node.get_name().lower()
+        column_name = column_node.get_name()
         if table_node not in self.tables_to_columns.keys():
             self.tables_to_columns[table_node] = []
-        if column_name_lower not in self.tables_to_columns[table_node]:
-            self.tables_to_columns[table_node].append(column_name_lower)
+        if column_name not in self.tables_to_columns[table_node]:
+            self.tables_to_columns[table_node].append(column_name)
             self.tables_columns_pos.update(
-                {(table_node.name.lower(), ordinal_position): column_name_lower}
+                {(table_node.name, ordinal_position): column_name}
             )
 
     def get_db_schema_edge(self):
@@ -218,13 +215,12 @@ class Schema:
         if self.tables_df is not None:
             unique_table_names = self.tables_df.table_name.unique()
             for table_name in unique_table_names:
-                table_name_lower = table_name.lower()
                 tables_df = self.tables_df.loc[
-                    self.tables_df["table_name_lower"] == table_name_lower
+                    self.tables_df["table_name"] == table_name
                 ].replace(np.nan, None)
                 table_id = tables_df.iloc[0]["props"]["id"]
                 column_df = self.columns_df.loc[
-                    self.columns_df["table_name_lower"] == table_name_lower
+                    self.columns_df["table_name"] == table_name
                 ].replace(np.nan, None)
                 table_edges = [
                     {
@@ -247,8 +243,8 @@ class Schema:
         is_nullable=None,
         ordinal_position=None,
     ):
-        column_name_lower = column_name.lower()
-        table_name_lower = table_name.lower()
+        column_name_key = column_name
+        table_name_key = table_name
         props = {"name": column_name}
         match_props = {"id": id}
         props = self.update_column_props_by_arguments(
@@ -265,7 +261,7 @@ class Schema:
             existing_id=id,
             match_props=match_props,
         )
-        self.column_nodes.update({(column_name_lower, table_name_lower): column_node})
+        self.column_nodes.update({(column_name_key, table_name_key): column_node})
         if str(column_node.get_id()) not in self.id_to_node:
             self.id_to_node.update(
                 {
@@ -276,12 +272,12 @@ class Schema:
             )
 
     def get_column_node(self, column_name, table_name):
-        column_name_lower = column_name.lower()
-        table_name_lower = table_name.lower()
-        if (column_name_lower, table_name_lower) not in self.column_nodes:
+        column_name_key = column_name
+        table_name_key = table_name
+        if (column_name_key, table_name_key) not in self.column_nodes:
             column_df = self.columns_df.loc[
-                (self.columns_df["table_name_lower"] == table_name_lower)
-                & (self.columns_df["column_name_lower"] == column_name_lower)
+                (self.columns_df["table_name"] == table_name_key)
+                & (self.columns_df["column_name"] == column_name_key)
             ].replace(np.nan, None)
 
             if column_df.empty:
@@ -326,18 +322,17 @@ class Schema:
             )
             table_node = self.get_table_node(table_name)
             self.add_column_to_table(table_node, column_node, ordinal_position)
-        return self.column_nodes[(column_name_lower, table_name_lower)]
+        return self.column_nodes[(column_name_key, table_name_key)]
 
     def table_exists(self, table_name):
-        table_name_lower = table_name.lower()
         if self.tables_df is not None:
             result = self.tables_df.loc[
-                self.tables_df["table_name_lower"] == table_name_lower
+                self.tables_df["table_name"] == table_name
             ].replace(np.nan, None)
             if result.empty:
-                return table_name.lower() in self.table_nodes
+                return table_name in self.table_nodes
             return True
-        return table_name_lower in self.table_nodes
+        return table_name in self.table_nodes
 
     def create_table_node(
         self,
@@ -347,7 +342,6 @@ class Schema:
         created=None,
         description=None,
     ):
-        table_name_lower = table_name.lower()
         props = {"name": table_name}
         match_props = {"id": id}
         props = self.update_table_props_by_arguments(
@@ -363,16 +357,15 @@ class Schema:
             existing_id=id,
             match_props=match_props,
         )
-        self.table_nodes.update({table_name_lower: table_node})
+        self.table_nodes.update({table_name: table_node})
         if str(table_node.get_id()) not in self.id_to_node:
             self.id_to_node.update(
                 {str(table_node.get_id()): f"{self.schema_name}.{table_name}"}
             )
 
     def get_table_node_props(self, table_name):
-        table_name_lower = table_name.lower()
         table_df = self.tables_df.loc[
-            self.tables_df["table_name_lower"] == table_name_lower
+            self.tables_df["table_name"] == table_name
         ].replace(np.nan, None)
 
         if table_df.empty:
@@ -382,9 +375,8 @@ class Schema:
         return table["props"]
 
     def get_table_node_match_props(self, table_name):
-        table_name_lower = table_name.lower()
         table_df = self.tables_df.loc[
-            self.tables_df["table_name_lower"] == table_name_lower
+            self.tables_df["table_name"] == table_name
         ].replace(np.nan, None)
 
         if table_df.empty:
@@ -394,10 +386,9 @@ class Schema:
         return table["match_props"]
 
     def get_table_node(self, table_name):
-        table_name_lower = table_name.lower()
-        if table_name_lower not in self.table_nodes:
+        if table_name not in self.table_nodes:
             table_df = self.tables_df.loc[
-                self.tables_df["table_name_lower"] == table_name_lower
+                self.tables_df["table_name"] == table_name
             ].replace(np.nan, None)
 
             if table_df.empty:
@@ -432,7 +423,7 @@ class Schema:
                 created,
                 description,
             )
-        return self.table_nodes[table_name_lower]
+        return self.table_nodes[table_name]
 
     def get_schema_node(self):
         return self.schema_node
@@ -454,17 +445,17 @@ class Schema:
             )
 
     def is_column_in_table(self, table_node, column_name):
-        column_name_lower = column_name.lower()
-        table_name_lower = table_node.name.lower()
+        column_name_key = column_name
+        table_name_key = table_node.name
 
         if self.columns_df is not None:
             return (
-                table_name_lower in self.columns_map
-                and column_name_lower in self.columns_map[table_name_lower]
+                table_name_key in self.columns_map
+                and column_name_key in self.columns_map[table_name_key]
             )
         else:
             if table_node in self.tables_to_columns:
-                if column_name_lower in self.tables_to_columns[table_node]:
+                if column_name_key in self.tables_to_columns[table_node]:
                     return True
             return False
 

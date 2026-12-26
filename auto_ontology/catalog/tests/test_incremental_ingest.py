@@ -325,3 +325,15 @@ def test_case_distinct_schemas_survive_reingestion(source_db: str) -> None:
     assert after["sales"] == both["sales"]
     assert "upper_orders" not in catalog.tables(source_db)
     assert "lower_orders" in catalog.tables(source_db)
+
+
+@pytest.mark.parametrize("add_on_refresh", [False, True])
+def test_case_distinct_table_owners(source_db, add_on_refresh):
+    _mutate(source_db, 'CREATE TABLE shop."Stock" (id integer, warehouse text)')
+    if add_on_refresh:
+        _ingest(source_db)
+    _mutate(source_db, "CREATE TABLE shop.stock (id integer, ticker text)")
+    _ingest(source_db)
+
+    assert catalog.columns(source_db, "Stock") == {"id", "warehouse"}
+    assert catalog.columns(source_db, "stock") == {"id", "ticker"}
