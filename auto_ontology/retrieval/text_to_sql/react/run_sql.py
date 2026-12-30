@@ -340,7 +340,7 @@ def tables_not_shown(
             continue
         problems.append(
             f"Not in view: {'.'.join(p for p in (table.db, table.name) if p)}. "
-            "Retrieve it (its exact name works) before using it."
+            'Retrieve it with purpose="sql" (its exact name works) before using it.'
         )
     return list(dict.fromkeys(problems))[:_MAX_PROBLEMS]
 

@@ -158,7 +158,7 @@ def test_run_sql_refuses_a_table_retrieve_never_named(
 
     assert text.splitlines() == [
         "Not run. Fix these first:",
-        "- Not in view: customers. Retrieve it (its exact name works) before using it.",
+        '- Not in view: customers. Retrieve it with purpose="sql" (its exact name works) before using it.',
     ]
     assert connector.executed == []
     assert ctx.sql_runs == 0
@@ -269,7 +269,7 @@ def test_was_shown_matches_the_table_each_name_resolves_to(
             (None, "orders"),
             "SELECT amount FROM archive.orders",
             "Not in view: archive.orders. "
-            "Retrieve it (its exact name works) before using it.",
+            'Retrieve it with purpose="sql" (its exact name works) before using it.',
         ),
         (
             ("archive", "orders"),
@@ -515,6 +515,6 @@ def test_an_unshown_wildcard_is_not_in_view_by_its_shard_name() -> None:
     )
 
     assert problems == [
-        "Not in view: ga.ga_sessions_20170801. Retrieve it (its exact name works) "
-        "before using it."
+        "Not in view: ga.ga_sessions_20170801. "
+        'Retrieve it with purpose="sql" (its exact name works) before using it.'
     ]
