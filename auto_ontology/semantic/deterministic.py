@@ -127,6 +127,14 @@ def _describe_column_batch(
             line = f"  - {name} ({data_type})"
             if samples := _get_column_samples(col, columns_profiling_samples):
                 line += f" — samples: {', '.join(samples)}"
+            # Add NULL share information from profiling data
+            profiling = columns_profiling_samples.get(name) or {}
+            non_null_count = profiling.get("non_null_count")
+            n_rows = profiling.get("n_rows", 0)
+            if non_null_count is not None and n_rows and n_rows > 0:
+                null_share = n_rows - non_null_count
+                if null_share > 0:
+                    line += f" — NULL share: {null_share} of {n_rows} rows are NULL"
             lines.append(line)
         return "Columns:\n" + "\n".join(lines)
 

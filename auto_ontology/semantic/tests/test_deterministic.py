@@ -273,3 +273,66 @@ def test_a_re_ask_prompt_of_none_skips_the_second_call() -> None:
 
     assert out == {"a": "A"}
     assert invoke.call_count == 1
+
+def test_null_share_included_in_description_prompt() -> None:
+    """Test that NULL share information is included in column description prompts.
+
+    When profiling data includes non_null_count and n_rows, the description prompt
+    should indicate how many rows are NULL, so SQL agents can avoid joining on columns
+    with high NULL shares that would silently drop rows.
+    """
+    from auto_ontology.semantic.deterministic import prompt_for
+
+    # Column with NULL share: 2 non-null out of 22 rows = 20 NULLs
+    columns = [
+        {"name": "inv_ref", "data_type": "TEXT"},
+        {"name": "filled", "data_type": "INTEGER"},
+    ]
+    columns_profiling_samples = {
+        "inv_ref": {
+            "non_null_count": 2,
+            "n_rows": 22,
+            "sample_values": ["some value"],
+        },
+        "filled": {
+            "non_null_count": 20,
+            "n_rows": 20,
+            "sample_values": [1],
+        },
+    }
+
+    result = prompt_for(columns, columns_profiling_samples)
+
+    # inv_ref should have NULL share info
+    assert "NULL share: 20 of 22 rows are NULL" in result, (
+        f"Expected NULL share for inv_ref in prompt, got:\n{result}"
+    )
+
+    # filled should NOT have NULL share (all non-null)
+    lines = result.split("\n")
+    filled_line = [l for l in lines if "filled" in l][0]
+    assert "NULL share" not in filled_line, (
+        f"Expected no NULL share for filled, got: {filled_line}"
+    )
+
+    # Test with all NULL column
+    columns2 = [{"name": "blank_a", "data_type": "TEXT"}]
+    columns_profiling_samples2 = {
+        "blank_a": {
+            "non_null_count": 0,
+            "n_rows": 20,
+            "sample_values": [],
+        }
+    }
+    result2 = prompt_for(columns2, columns_profiling_samples2)
+    assert "NULL share: 20 of 20 rows are NULL" in result2, (
+        f"Expected NULL share for all-NULL column, got:\n{result2}"
+    )
+
+    # Test with no profiling data - should not add NULL share
+    columns3 = [{"name": "rare", "data_type": "INTEGER"}]
+    columns_profiling_samples3 = {}
+    result3 = prompt_for(columns3, columns_profiling_samples3)
+    assert "NULL share" not in result3, (
+        f"Expected no NULL share without profiling data, got:\n{result3}"
+    )
