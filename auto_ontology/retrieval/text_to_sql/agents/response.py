@@ -74,9 +74,11 @@ class ResponseAgent(BaseAgent):
         # --- final dict assembly ---
         sql_columns = path_state.get("sql_columns", [])
         sql_response_from_db = path_state.get("sql_response_from_db")
+        assumptions = getattr(llm_response, "thought", "")
 
         response = {
             "response": formatted_response,
+            "assumptions": assumptions,
             "sql_code": sql_code,
             "sql_columns": sql_columns,
             "custom_analyses_used": path_state.get("custom_analyses_used", []),
